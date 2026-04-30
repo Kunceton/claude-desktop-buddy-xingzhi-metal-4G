@@ -1,0 +1,23 @@
+# PlatformIO build artifacts and downloaded libraries
+.pio/
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# Kiro spec files (development only)
+.kiro/
+
+# Development handoff notes (contains device-specific info)
+handoff.md
+
+# Test/debug files
+src/test_display.cpp
+
+# Compiled binaries
+*.bin
+*.elf
+*.hex
