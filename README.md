@@ -8,6 +8,12 @@ This turns the XingZhi Metal into a physical BLE companion for Claude Code Deskt
 ![PlatformIO](https://img.shields.io/badge/PlatformIO-build-orange)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
+## Photos
+
+| Hardware (XingZhi AI Metal 4G) | Buddy Firmware Running |
+|:---:|:---:|
+| <img src="docs/images/xingzhi-metal-front.jpg" width="300"> <img src="docs/images/xingzhi-metal-back.jpg" width="300"> | <img src="docs/images/buddy-running.jpg" width="300"> |
+
 ## Features
 
 - ✅ BLE connection to Claude Code Desktop (NimBLE Nordic UART Service)

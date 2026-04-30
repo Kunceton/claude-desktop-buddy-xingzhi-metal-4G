@@ -21,3 +21,6 @@ src/test_display.cpp
 *.bin
 *.elf
 *.hex
+
+# Original photos (HEIC)
+photo/
