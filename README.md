@@ -10,9 +10,16 @@ This turns the XingZhi Metal into a physical BLE companion for Claude Code Deskt
 
 ## Photos
 
-| Hardware (XingZhi AI Metal 4G) | Buddy Firmware Running |
-|:---:|:---:|
-| <img src="docs/images/xingzhi-metal-front.jpg" width="300"> <img src="docs/images/xingzhi-metal-back.jpg" width="300"> | <img src="docs/images/buddy-running.jpg" width="300"> |
+### Buddy Firmware Running
+<p align="center">
+  <img src="docs/images/buddy-running.jpg" width="500">
+</p>
+
+### Hardware: XingZhi AI Metal 4G
+<p align="center">
+  <img src="docs/images/xingzhi-metal-front.jpg" width="220">&nbsp;&nbsp;&nbsp;
+  <img src="docs/images/xingzhi-metal-back.jpg" width="220">
+</p>
 
 ## Features
 
