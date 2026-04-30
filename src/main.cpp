@@ -1060,6 +1060,16 @@ void setup() {
   applyBrightness();
   Serial.printf("[BOOT] Brightness set to %d\n", brightLevel);
   lastInteractMs = millis();
+
+  // Mount LittleFS early — format on first boot so file transfers work.
+  if (!LittleFS.begin(true)) {
+    Serial.println("[BOOT] LittleFS mount FAILED even after format!");
+  } else {
+    Serial.printf("[BOOT] LittleFS: %lu/%luKB used\n",
+                  (unsigned long)(LittleFS.usedBytes() / 1024),
+                  (unsigned long)(LittleFS.totalBytes() / 1024));
+  }
+
   statsLoad();
   settingsLoad();
   petNameLoad();
