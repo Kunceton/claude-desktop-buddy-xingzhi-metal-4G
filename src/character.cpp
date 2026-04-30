@@ -40,22 +40,43 @@ static uint8_t curState = 0xFF;
 static AnimatedGIF gif;
 static File        gifFile;
 static int         gifX = 0, gifY = 0, gifW = 0, gifH = 0;
-// Peek mode pins the GIF bottom to the info-panel top (y=70) so the pet
+// Peek mode pins the GIF bottom to the info-panel top so the pet
 // sits on the panel edge regardless of canvas height. Home mode centers
-// in the upper 140px. No padding assumed in the source art.
-static const int   PEEK_TOP = 70;
+// in the upper area. No padding assumed in the source art.
+static const int   PEEK_TOP = 120;
 static bool        peekMode = false;
 // Draw target — defaults to the sprite; characterRenderTo() retargets to
 // tft for the landscape clock (both share TFT_eSPI base).
 static TFT_eSPI*   _tgt = &spr;  // TFT_eSprite inherits TFT_eSPI
-// Peek mode renders at half scale (2:1 nearest-neighbor in gifDrawCb) so
-// the whole pet fits the 70px window instead of cropping the top.
+// Peek scale: ratio × 256 (fixed-point). 256 = 1:1, 384 = 1.5x, etc.
+static int         peekScale256 = 256;
 static void gifPlace() {
-  int outW = peekMode ? gifW / 2 : gifW;
-  int outH = peekMode ? gifH / 2 : gifH;
-  // 240×240 screen: center the GIF horizontally (96px GIF → 72px margins)
-  gifX = (240 - outW) / 2;
-  gifY = peekMode ? (PEEK_TOP - outH) / 2 : (200 - outH) / 2;
+  if (peekMode) {
+    // Scale GIF to fill PEEK_TOP area as large as possible
+    int maxH = PEEK_TOP - 2;
+    int maxW = 240 - 4;
+    // Calculate scale to fill (upscale or downscale)
+    int scaleH = (maxH * 256) / gifH;
+    int scaleW = (maxW * 256) / gifW;
+    peekScale256 = (scaleH < scaleW) ? scaleH : scaleW;
+    if (peekScale256 < 64) peekScale256 = 64;  // minimum 0.25x
+    int outW = (gifW * peekScale256) / 256;
+    int outH = (gifH * peekScale256) / 256;
+    gifX = (240 - outW) / 2;
+    gifY = (PEEK_TOP - outH) / 2;
+  } else {
+    // Normal mode: scale GIF to fill upper 120px (matching clock mode)
+    int maxH = 120;
+    int maxW = 240 - 4;
+    int scaleH = (maxH * 256) / gifH;
+    int scaleW = (maxW * 256) / gifW;
+    peekScale256 = (scaleH < scaleW) ? scaleH : scaleW;
+    if (peekScale256 < 64) peekScale256 = 64;
+    int outW = (gifW * peekScale256) / 256;
+    int outH = (gifH * peekScale256) / 256;
+    gifX = (240 - outW) / 2;
+    gifY = (120 - outH) / 2;  // center in upper 120px
+  }
 }
 static uint32_t    nextFrameAt = 0;
 static uint32_t    animPauseUntil = 0;
@@ -111,32 +132,29 @@ static void gifDrawCb(GIFDRAW* d) {
   int       srcY  = d->iY + d->y;
   // GIFs are unoptimized full-frame (gifsicle --unoptimize --lossy) so
   // transparent always means background — no disposal/delta handling.
-  // The -O2/-O3 sub-rect + delta-transparency path was tried and reverted:
-  // disposal semantics are encoder-dependent and don't compose with the
-  // 2:1 peek downscale's sample alignment.
-  auto put = [&](int x, int y, uint8_t idx) {
-    _tgt->drawPixel(x, y, (hasT && idx == t) ? pal.bg : pal16[idx]);
-  };
 
-  if (peekMode) {
-    if (srcY & 1) return;
-    int y = gifY + (srcY >> 1);
-    if (y < 0 || y >= PEEK_TOP) return;
-    int x0 = gifX + (d->iX >> 1);
-    int w  = d->iWidth >> 1;
-    for (int i = 0; i < w; i++) put(x0 + i, y, src[i << 1]);
-    return;
+  // Scaled rendering for both peek and normal modes (nearest-neighbor)
+  int scale = peekScale256;
+  int clipH = peekMode ? PEEK_TOP : 240;
+  // Calculate which output rows this source row maps to
+  int outY0 = (srcY * scale) / 256;
+  int outY1 = ((srcY + 1) * scale) / 256;
+  for (int oy = outY0; oy < outY1; oy++) {
+    int y = gifY + oy;
+    if (y < 0 || y >= clipH) continue;
+    int srcX0 = d->iX;
+    int srcW = d->iWidth;
+    for (int sx = 0; sx < srcW; sx++) {
+      int outX0 = ((srcX0 + sx) * scale) / 256;
+      int outX1 = ((srcX0 + sx + 1) * scale) / 256;
+      uint8_t idx = src[sx];
+      uint16_t col = (hasT && idx == t) ? pal.bg : pal16[idx];
+      for (int ox = outX0; ox < outX1; ox++) {
+        int x = gifX + ox;
+        if (x >= 0 && x < 240) _tgt->drawPixel(x, y, col);
+      }
+    }
   }
-
-  int y = gifY + srcY;
-  if (y < 0 || y >= 240) return;
-  int x0 = gifX + d->iX;
-  int w  = d->iWidth;
-  if (w > 256) w = 256;
-  if (x0 < 0) { src -= x0; w += x0; x0 = 0; }
-  if (x0 + w > 240) w = 240 - x0;
-  if (w <= 0) return;
-  for (int i = 0; i < w; i++) put(x0 + i, y, src[i]);
 }
 
 // --- Public -------------------------------------------------------------

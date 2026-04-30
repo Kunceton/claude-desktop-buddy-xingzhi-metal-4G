@@ -452,24 +452,25 @@ static void drawClock() {
   if (clockOrient == 0) {
     paintedOrient = 0;
     // 240×240 portrait dashboard layout:
-    //   y=0..110   pet area (full display with body)
-    //   y=111      divider line
-    //   y=114..238 clock + dashboard (compact)
-    spr.fillRect(0, 111, W, H - 111, p.bg);
-    spr.drawFastHLine(8, 112, W - 16, p.textDim);
+    //   y=0..119   pet/GIF area (120px, scaled to fill)
+    //   y=120      divider line
+    //   y=122..239 clock + dashboard (bottom-aligned)
+    const int DIV_Y = 120;  // divider between GIF and text
+    spr.fillRect(0, DIV_Y, W, H - DIV_Y, p.bg);
+    spr.drawFastHLine(8, DIV_Y, W - 16, 0x4208);
 
-    // === Row 1: Time (medium) ===
+    // === Row 1: Time (large, size 3) — cyan ===
     spr.setTextDatum(MC_DATUM);
-    spr.setTextSize(2); spr.setTextColor(p.text, p.bg);
-    spr.drawString(full, CX, 126);
+    spr.setTextSize(3); spr.setTextColor(0x07FF, p.bg);  // cyan
+    spr.drawString(full, CX, 140);
 
-    // === Row 2: Date ===
-    spr.setTextSize(1); spr.setTextColor(p.body, p.bg);
-    char fullDate[24]; snprintf(fullDate, sizeof(fullDate), "%s  %s %02u  %d", DOW[clockDow()], MON[mi], _clkDate, _clkYear);
-    spr.drawString(fullDate, CX, 142);
+    // === Row 2: Date (size 2) — warm orange ===
+    spr.setTextSize(2); spr.setTextColor(0xFD20, p.bg);  // orange
+    char fullDate[24]; snprintf(fullDate, sizeof(fullDate), "%s %s %02u %d", DOW[clockDow()], MON[mi], _clkDate, _clkYear);
+    spr.drawString(fullDate, CX, 164);
 
     // === Divider ===
-    spr.drawFastHLine(8, 150, W - 16, p.textDim);
+    spr.drawFastHLine(8, 176, W - 16, 0x4208);
 
     // === Compact info rows (size 1, 12px line height) ===
     spr.setTextDatum(TL_DATUM);
@@ -478,30 +479,39 @@ static void drawClock() {
     bool usb = hal_power_is_charging();
     bool linked = bleConnected() && bleSecure();
 
-    // Row 3: BLE + Battery
-    spr.setTextColor(linked ? 0x07E0 : p.textDim, p.bg);
-    spr.setCursor(8, 154);
+    // Row 3: BLE (green/dim) + Battery (color-coded)
+    spr.setTextColor(linked ? 0x07E0 : 0x39E7, p.bg);
+    spr.setCursor(8, 180);
     spr.printf("BLE %s", linked ? "linked" : (bleConnected() ? "open" : "off"));
-    uint16_t batCol = (pct <= 10) ? 0xF800 : (pct <= 30) ? HOT : p.text;
+    uint16_t batCol = (pct <= 10) ? 0xF800 : (pct <= 30) ? HOT : 0x07E0;
     spr.setTextColor(batCol, p.bg);
-    spr.setCursor(160, 154);
+    spr.setCursor(160, 180);
     spr.printf("%s%d%%", usb ? "CHG " : "BAT ", pct);
 
-    // Row 4: Device + state + level
-    spr.setTextColor(p.textDim, p.bg);
-    spr.setCursor(8, 166);
-    spr.printf("%s  %s  Lv%u", btName, stateNames[activeState], stats().level);
+    // Row 4: Device name (purple) + state (yellow) + level (cyan)
+    spr.setTextColor(0xC01F, p.bg);  // purple
+    spr.setCursor(8, 192);
+    spr.printf("%s", btName);
+    spr.setTextColor(0xFFE0, p.bg);  // yellow
+    spr.printf("  %s", stateNames[activeState]);
+    spr.setTextColor(0x07FF, p.bg);  // cyan
+    spr.printf("  Lv%u", stats().level);
 
-    // Row 5: Approvals + system
-    spr.setCursor(8, 178);
+    // Row 5: Approvals (green) + denials (red) + uptime (dim)
+    spr.setCursor(8, 204);
     uint32_t up = millis() / 1000;
-    spr.printf("appr:%u deny:%u  up %luh%02lum %dC",
-               stats().approvals, stats().denials,
+    spr.setTextColor(0x07E0, p.bg);  // green
+    spr.printf("appr:%u", stats().approvals);
+    spr.setTextColor(0xF800, p.bg);  // red
+    spr.printf(" deny:%u", stats().denials);
+    spr.setTextColor(0x7BEF, p.bg);  // light gray
+    spr.printf("  up %luh%02lum %dC",
                up / 3600, (up / 60) % 60,
                (int)temperatureRead());
 
-    // Row 6: Tokens
-    spr.setCursor(8, 190);
+    // Row 6: Tokens (gold)
+    spr.setCursor(8, 216);
+    spr.setTextColor(0xFE60, p.bg);  // gold
     uint32_t tok = stats().tokens;
     if (tok >= 1000000)
       spr.printf("tok %lu.%luM", tok/1000000, (tok/100000)%10);
@@ -509,27 +519,18 @@ static void drawClock() {
       spr.printf("tok %lu.%luK", tok/1000, (tok/100)%10);
     else
       spr.printf("tok %lu", tok);
+    spr.setTextColor(0x7BEF, p.bg);  // light gray for secondary info
     spr.printf("  today %lu  heap %uK", tama.tokensToday, ESP.getFreeHeap() / 1024);
 
-    // Row 7: Claude connection
-    spr.setCursor(8, 202);
-    spr.setTextColor(tama.connected ? 0x07E0 : p.textDim, p.bg);
-    if (tama.connected) {
-      spr.printf("Claude: %u sess %u run %u wait",
-                 tama.sessionsTotal, tama.sessionsRunning, tama.sessionsWaiting);
-    } else {
-      spr.print("Claude: not connected");
-    }
-
-    // Row 8: Pet name (centered)
+    // Row 7: Pet name (centered at bottom edge, warm pink)
     spr.setTextDatum(MC_DATUM);
-    spr.setTextColor(p.body, p.bg);
+    spr.setTextColor(0xFC9F, p.bg);  // pink
     if (ownerName()[0]) {
       char nameLine[40];
       snprintf(nameLine, sizeof(nameLine), "%s's %s", ownerName(), petName());
-      spr.drawString(nameLine, CX, 218);
+      spr.drawString(nameLine, CX, 232);
     } else {
-      spr.drawString(petName(), CX, 218);
+      spr.drawString(petName(), CX, 232);
     }
 
     spr.setTextDatum(TL_DATUM);
@@ -817,13 +818,13 @@ static uint8_t wrapInto(const char* in, char out[][40], uint8_t maxRows, uint8_t
 
 static void drawApproval() {
   const Palette& p = characterPalette();
-  const int AREA = 78;
-  spr.fillRect(0, H - AREA, W, AREA, p.bg);
-  spr.drawFastHLine(0, H - AREA, W, p.textDim);
+  const int AREA_TOP = 122;  // same as HUD: pet 120px + 2px gap
+  spr.fillRect(0, AREA_TOP, W, H - AREA_TOP, p.bg);
+  spr.drawFastHLine(0, AREA_TOP, W, p.textDim);
 
   spr.setTextSize(1);
   spr.setTextColor(p.textDim, p.bg);
-  spr.setCursor(4, H - AREA + 4);
+  spr.setCursor(4, AREA_TOP + 4);
   uint32_t waited = (millis() - promptArrivedMs) / 1000;
   if (waited >= 10) spr.setTextColor(HOT, p.bg);
   spr.printf("approve? %lus", (unsigned long)waited);
@@ -832,18 +833,22 @@ static void drawApproval() {
   int toolLen = strlen(tama.promptTool);
   spr.setTextColor(p.text, p.bg);
   spr.setTextSize(toolLen <= 10 ? 2 : 1);
-  spr.setCursor(4, H - AREA + (toolLen <= 10 ? 14 : 18));
+  spr.setCursor(4, AREA_TOP + (toolLen <= 10 ? 16 : 18));
   spr.print(tama.promptTool);
   spr.setTextSize(1);
 
-  // Hint wraps at ~21 chars to two lines under the tool name
+  // Hint wraps at ~38 chars (full width) for more context
   spr.setTextColor(p.textDim, p.bg);
   int hlen = strlen(tama.promptHint);
-  spr.setCursor(4, H - AREA + 34);
-  spr.printf("%.21s", tama.promptHint);
-  if (hlen > 21) {
-    spr.setCursor(4, H - AREA + 42);
-    spr.printf("%.21s", tama.promptHint + 21);
+  spr.setCursor(4, AREA_TOP + 36);
+  spr.printf("%.38s", tama.promptHint);
+  if (hlen > 38) {
+    spr.setCursor(4, AREA_TOP + 46);
+    spr.printf("%.38s", tama.promptHint + 38);
+  }
+  if (hlen > 76) {
+    spr.setCursor(4, AREA_TOP + 56);
+    spr.printf("%.38s", tama.promptHint + 76);
   }
 
   if (responseSent) {
@@ -983,27 +988,28 @@ void drawPet() {
 void drawHUD() {
   if (tama.promptId[0]) { drawApproval(); return; }
   const Palette& p = characterPalette();
-  // 240px wide: can fit ~38 chars at size 1 (6px/char), or ~19 at size 2
-  const int SHOW = 4, LH = 10, WIDTH = 38;
-  const int AREA = SHOW * LH + 14;  // extra space for status bar
-  spr.fillRect(0, H - AREA, W, AREA, p.bg);
+  // HUD starts at y=122 (pet area 120px + 2px gap), giving more transcript space
+  const int HUD_TOP = 122;
+  const int LH = 10, WIDTH = 38;
+  const int SHOW = (H - HUD_TOP - 14) / LH;  // dynamic: fill available space
+  spr.fillRect(0, HUD_TOP, W, H - HUD_TOP, p.bg);
 
   // Status bar at top of HUD area
   spr.setTextSize(1);
   int pct = hal_power_battery_pct();
   bool usb = hal_power_is_charging();
   spr.setTextColor(p.textDim, p.bg);
-  spr.setCursor(4, H - AREA + 2);
+  spr.setCursor(4, HUD_TOP + 2);
   spr.printf("%s %s %d%%%s",
              bleConnected() ? "BLE" : "---",
              stateNames[activeState],
              pct,
              usb ? " USB" : "");
-  spr.drawFastHLine(4, H - AREA + 11, W - 8, p.textDim);
+  spr.drawFastHLine(4, HUD_TOP + 11, W - 8, p.textDim);
 
   if (tama.lineGen != lastLineGen) { msgScroll = 0; lastLineGen = tama.lineGen; wake(); }
 
-  int textY = H - AREA + 14;
+  int textY = HUD_TOP + 14;
 
   if (tama.nLines == 0) {
     spr.setTextColor(p.text, p.bg);
